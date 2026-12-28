@@ -1,0 +1,727 @@
+{
+    "consumes": [
+        "application/json"
+    ],
+    "produces": [
+        "application/json"
+    ],
+    "swagger": "2.0",
+    "info": {
+        "description": "Войдите через /api/v1/login. В Authorize введите Bearer и значение поля token через пробел.\nМаксимальный размер тела запроса — 1 МиБ.",
+        "title": "Currency Wallet API",
+        "contact": {},
+        "version": "1.0.0"
+    },
+    "basePath": "/",
+    "paths": {
+        "/api/v1/balance": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "Кошельки"
+                ],
+                "summary": "Получить остатки по валютам",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.BalanceResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Требуется действующий JWT",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        },
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "type": "string",
+                                "description": "Bearer"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    }
+                }
+            },
+            "head": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "Кошельки"
+                ],
+                "summary": "Проверить доступность баланса без тела ответа",
+                "responses": {
+                    "200": {
+                        "description": "Запрос выполнен"
+                    },
+                    "401": {
+                        "description": "Требуется действующий JWT"
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка"
+                    }
+                }
+            }
+        },
+        "/api/v1/exchange": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Валюты должны различаться. Входная сумма усекается до двух знаков. Зачисление округляется вниз, затем списание пересчитывается по фактическому зачислению и округляется вверх.",
+                "tags": [
+                    "Кошельки"
+                ],
+                "summary": "Обменять валюту",
+                "parameters": [
+                    {
+                        "description": "Обменять валюту",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.ExchangeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.WalletResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Insufficient funds or invalid currencies",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "401": {
+                        "description": "Требуется действующий JWT",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        },
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "type": "string",
+                                "description": "Bearer"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "503": {
+                        "description": "Курсы недоступны",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "504": {
+                        "description": "Истекло время ожидания курсов",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/exchange/rates": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Курс показывает количество единиц валюты за один доллар США.",
+                "tags": [
+                    "Кошельки"
+                ],
+                "summary": "Получить курсы валют",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.RatesResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Требуется действующий JWT",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        },
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "type": "string",
+                                "description": "Bearer"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to retrieve exchange rates",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    }
+                }
+            },
+            "head": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "Кошельки"
+                ],
+                "summary": "Проверить доступность курсов без тела ответа",
+                "responses": {
+                    "200": {
+                        "description": "Запрос выполнен"
+                    },
+                    "401": {
+                        "description": "Требуется действующий JWT"
+                    },
+                    "500": {
+                        "description": "Failed to retrieve exchange rates"
+                    }
+                }
+            }
+        },
+        "/api/v1/login": {
+            "post": {
+                "tags": [
+                    "Пользователи"
+                ],
+                "summary": "Войти по имени и паролю",
+                "parameters": [
+                    {
+                        "description": "Войти по имени и паролю",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.LoginRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.TokenPair"
+                        },
+                        "headers": {
+                            "Cache-Control": {
+                                "type": "string",
+                                "description": "no-store"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Некорректный запрос",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "401": {
+                        "description": "Неверное имя пользователя или пароль",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/refresh": {
+            "post": {
+                "description": "Сохраните оба новых токена. Прежний refresh_token больше не действует.",
+                "tags": [
+                    "Пользователи"
+                ],
+                "summary": "Обновить пару токенов",
+                "parameters": [
+                    {
+                        "description": "Обновить пару токенов",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.RefreshRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.TokenPair"
+                        },
+                        "headers": {
+                            "Cache-Control": {
+                                "type": "string",
+                                "description": "no-store"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Некорректный запрос",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "401": {
+                        "description": "Недействительный refresh_token",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/register": {
+            "post": {
+                "tags": [
+                    "Пользователи"
+                ],
+                "summary": "Зарегистрировать пользователя",
+                "parameters": [
+                    {
+                        "description": "Зарегистрировать пользователя",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.RegisterRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Некорректные данные или имя пользователя либо почта уже заняты",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "503": {
+                        "description": "Курсы недоступны",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "504": {
+                        "description": "Истекло время ожидания курсов",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/wallet/deposit": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Сумма округляется вниз до двух знаков. Отсутствующий кошелёк создаётся.",
+                "tags": [
+                    "Кошельки"
+                ],
+                "summary": "Пополнить кошелёк",
+                "parameters": [
+                    {
+                        "description": "Пополнить кошелёк",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.WalletRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.WalletResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid amount or currency",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "401": {
+                        "description": "Требуется действующий JWT",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        },
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "type": "string",
+                                "description": "Bearer"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Пользователь не найден",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "503": {
+                        "description": "Курсы недоступны",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "504": {
+                        "description": "Истекло время ожидания курсов",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/wallet/withdraw": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Сумма округляется вверх до двух знаков.",
+                "tags": [
+                    "Кошельки"
+                ],
+                "summary": "Снять средства",
+                "parameters": [
+                    {
+                        "description": "Снять средства",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.WalletRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.WalletResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Insufficient funds or invalid amount",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    },
+                    "401": {
+                        "description": "Требуется действующий JWT",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        },
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "type": "string",
+                                "description": "Bearer"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка",
+                        "schema": {
+                            "$ref": "#/definitions/errorcustom.CustomError"
+                        }
+                    }
+                }
+            }
+        },
+        "/ready": {
+            "get": {
+                "tags": [
+                    "Состояние"
+                ],
+                "summary": "Проверить доступность HTTP-сервера",
+                "responses": {
+                    "200": {
+                        "description": "Сервер отвечает"
+                    }
+                }
+            },
+            "head": {
+                "tags": [
+                    "Состояние"
+                ],
+                "summary": "Проверить доступность сервера без тела ответа",
+                "responses": {
+                    "200": {
+                        "description": "Запрос выполнен"
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "errorcustom.CustomError": {
+            "type": "object",
+            "required": [
+                "error"
+            ],
+            "properties": {
+                "error": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.BalanceResponse": {
+            "type": "object",
+            "required": [
+                "balance"
+            ],
+            "properties": {
+                "balance": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "number"
+                    },
+                    "example": {
+                        "EUR": 0,
+                        "RUB": 9000,
+                        "USD": 150
+                    }
+                }
+            }
+        },
+        "models.ExchangeRequest": {
+            "type": "object",
+            "required": [
+                "amount",
+                "from_currency",
+                "to_currency"
+            ],
+            "properties": {
+                "amount": {
+                    "type": "number",
+                    "example": 9000
+                },
+                "from_currency": {
+                    "type": "string",
+                    "example": "RUB"
+                },
+                "to_currency": {
+                    "type": "string",
+                    "example": "EUR"
+                }
+            }
+        },
+        "models.LoginRequest": {
+            "type": "object",
+            "required": [
+                "password",
+                "username"
+            ],
+            "properties": {
+                "password": {
+                    "description": "От 1 до 72 байт.",
+                    "type": "string",
+                    "format": "password",
+                    "example": "example-password"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "alice"
+                }
+            }
+        },
+        "models.MessageResponse": {
+            "type": "object",
+            "required": [
+                "message"
+            ],
+            "properties": {
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.RatesResponse": {
+            "type": "object",
+            "required": [
+                "rates"
+            ],
+            "properties": {
+                "rates": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "number",
+                        "format": "float64"
+                    },
+                    "example": {
+                        "EUR": 0.85,
+                        "RUB": 90,
+                        "USD": 1
+                    }
+                }
+            }
+        },
+        "models.RefreshRequest": {
+            "type": "object",
+            "required": [
+                "refresh_token"
+            ],
+            "properties": {
+                "refresh_token": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.RegisterRequest": {
+            "type": "object",
+            "required": [
+                "email",
+                "password",
+                "username"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "alice@example.com"
+                },
+                "password": {
+                    "description": "От 1 до 72 байт.",
+                    "type": "string",
+                    "format": "password",
+                    "example": "example-password"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "alice"
+                }
+            }
+        },
+        "models.TokenPair": {
+            "type": "object",
+            "required": [
+                "refresh_token",
+                "token"
+            ],
+            "properties": {
+                "refresh_token": {
+                    "type": "string"
+                },
+                "token": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.WalletRequest": {
+            "type": "object",
+            "required": [
+                "amount",
+                "currency"
+            ],
+            "properties": {
+                "amount": {
+                    "type": "number",
+                    "example": 100.555
+                },
+                "currency": {
+                    "type": "string",
+                    "example": "USD"
+                }
+            }
+        },
+        "models.WalletResponse": {
+            "type": "object",
+            "required": [
+                "message",
+                "new_balance"
+            ],
+            "properties": {
+                "exchanged_amount": {
+                    "description": "Сумма зачисления только при обмене.",
+                    "type": "number",
+                    "example": 85
+                },
+                "message": {
+                    "type": "string"
+                },
+                "new_balance": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "number"
+                    },
+                    "example": {
+                        "EUR": 0,
+                        "RUB": 9000,
+                        "USD": 150
+                    }
+                }
+            }
+        }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "description": "Формат — Bearer \u003cJWT\u003e.",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
+        }
+    }
+}

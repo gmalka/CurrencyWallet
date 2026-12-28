@@ -1,0 +1,160 @@
+services:
+  # --- Кошелёк — PostgreSQL, Redis и Kafka ---
+  gw-currency-wallet:
+    build: ./gw-currency-wallet
+    env_file: ./gw-currency-wallet/docker.env
+    ports:
+      - "127.0.0.1:${WALLET_PORT:-8080}:8080"
+    depends_on:
+      wallet-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      gw-exchanger:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+
+  wallet-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: gw_currency_wallet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wallet_local}
+    volumes:
+      - wallet-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  wallet-migrate:
+    image: migrate/migrate:v4.20.1
+    depends_on:
+      wallet-db:
+        condition: service_healthy
+    volumes:
+      - ./gw-currency-wallet/migrations:/migrations:ro
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-wallet_local}
+    command: ["-path", "/migrations", "-database", "postgres://postgres@wallet-db:5432/gw_currency_wallet?sslmode=disable", "up"]
+
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  kafka:
+    image: apache/kafka:3.9.1
+    env_file: ./kafka.env
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 5s
+      timeout: 10s
+      retries: 3
+
+  # --- Курсы валют — PostgreSQL ---
+  gw-exchanger:
+    build: ./gw-exchanger
+    env_file: ./gw-exchanger/docker.env
+    depends_on:
+      exchanger-migrate:
+        condition: service_completed_successfully
+
+  exchanger-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: gw_exchanger
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wallet_local}
+    volumes:
+      - exchanger-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  exchanger-migrate:
+    image: migrate/migrate:v4.20.1
+    depends_on:
+      exchanger-db:
+        condition: service_healthy
+    volumes:
+      - ./gw-exchanger/migrations:/migrations:ro
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-wallet_local}
+    command: ["-path", "/migrations", "-database", "postgres://postgres@exchanger-db:5432/gw_exchanger?sslmode=disable", "up"]
+
+  # --- Уведомления — MongoDB ---
+  gw-notification:
+    build: ./gw-notification
+    env_file: ./gw-notification/docker.env
+    depends_on:
+      mongo:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  mongo:
+    image: mongo:8.0
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ping: 1})"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # --- Аналитика — ClickHouse ---
+  gw-analytics:
+    build: ./gw-analytics
+    env_file: ./gw-analytics/docker.env
+    ports:
+      - "127.0.0.1:${ANALYTICS_PORT:-8081}:8081"
+    depends_on:
+      analytics-migrate:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_DB: gw_analytics
+      CLICKHOUSE_USER: analytics
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-analytics_local}
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --host clickhouse --user $$CLICKHOUSE_USER --password \"$$CLICKHOUSE_PASSWORD\" --database $$CLICKHOUSE_DB --query 'SELECT 1'"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  analytics-migrate:
+    image: migrate/migrate:v4.20.1
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    volumes:
+      - ./gw-analytics/migrations:/migrations:ro
+    command:
+      - -path
+      - /migrations
+      - -database
+      - "clickhouse://clickhouse:9000?username=analytics&password=${CLICKHOUSE_PASSWORD:-analytics_local}&database=gw_analytics"
+      - up
+
+volumes:
+  wallet-data:
+  exchanger-data:
+  clickhouse-data:
+  mongo-data:
+  kafka-data:

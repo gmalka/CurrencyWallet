@@ -1,0 +1,479 @@
+basePath: /
+consumes:
+- application/json
+definitions:
+  errorcustom.CustomError:
+    properties:
+      error:
+        type: string
+    required:
+    - error
+    type: object
+  models.BalanceResponse:
+    properties:
+      balance:
+        additionalProperties:
+          type: number
+        example:
+          EUR: 0
+          RUB: 9000
+          USD: 150
+        type: object
+    required:
+    - balance
+    type: object
+  models.ExchangeRequest:
+    properties:
+      amount:
+        example: 9000
+        type: number
+      from_currency:
+        example: RUB
+        type: string
+      to_currency:
+        example: EUR
+        type: string
+    required:
+    - amount
+    - from_currency
+    - to_currency
+    type: object
+  models.LoginRequest:
+    properties:
+      password:
+        description: От 1 до 72 байт.
+        example: example-password
+        format: password
+        type: string
+      username:
+        example: alice
+        type: string
+    required:
+    - password
+    - username
+    type: object
+  models.MessageResponse:
+    properties:
+      message:
+        type: string
+    required:
+    - message
+    type: object
+  models.RatesResponse:
+    properties:
+      rates:
+        additionalProperties:
+          format: float64
+          type: number
+        example:
+          EUR: 0.85
+          RUB: 90
+          USD: 1
+        type: object
+    required:
+    - rates
+    type: object
+  models.RefreshRequest:
+    properties:
+      refresh_token:
+        type: string
+    required:
+    - refresh_token
+    type: object
+  models.RegisterRequest:
+    properties:
+      email:
+        example: alice@example.com
+        type: string
+      password:
+        description: От 1 до 72 байт.
+        example: example-password
+        format: password
+        type: string
+      username:
+        example: alice
+        type: string
+    required:
+    - email
+    - password
+    - username
+    type: object
+  models.TokenPair:
+    properties:
+      refresh_token:
+        type: string
+      token:
+        type: string
+    required:
+    - refresh_token
+    - token
+    type: object
+  models.WalletRequest:
+    properties:
+      amount:
+        example: 100.555
+        type: number
+      currency:
+        example: USD
+        type: string
+    required:
+    - amount
+    - currency
+    type: object
+  models.WalletResponse:
+    properties:
+      exchanged_amount:
+        description: Сумма зачисления только при обмене.
+        example: 85
+        type: number
+      message:
+        type: string
+      new_balance:
+        additionalProperties:
+          type: number
+        example:
+          EUR: 0
+          RUB: 9000
+          USD: 150
+        type: object
+    required:
+    - message
+    - new_balance
+    type: object
+info:
+  contact: {}
+  description: |-
+    Войдите через /api/v1/login. В Authorize введите Bearer и значение поля token через пробел.
+    Максимальный размер тела запроса — 1 МиБ.
+  title: Currency Wallet API
+  version: 1.0.0
+paths:
+  /api/v1/balance:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.BalanceResponse'
+        "401":
+          description: Требуется действующий JWT
+          headers:
+            WWW-Authenticate:
+              description: Bearer
+              type: string
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "500":
+          description: Внутренняя ошибка
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+      security:
+      - BearerAuth: []
+      summary: Получить остатки по валютам
+      tags:
+      - Кошельки
+    head:
+      responses:
+        "200":
+          description: Запрос выполнен
+        "401":
+          description: Требуется действующий JWT
+        "500":
+          description: Внутренняя ошибка
+      security:
+      - BearerAuth: []
+      summary: Проверить доступность баланса без тела ответа
+      tags:
+      - Кошельки
+  /api/v1/exchange:
+    post:
+      description: Валюты должны различаться. Входная сумма усекается до двух знаков.
+        Зачисление округляется вниз, затем списание пересчитывается по фактическому
+        зачислению и округляется вверх.
+      parameters:
+      - description: Обменять валюту
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.ExchangeRequest'
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.WalletResponse'
+        "400":
+          description: Insufficient funds or invalid currencies
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "401":
+          description: Требуется действующий JWT
+          headers:
+            WWW-Authenticate:
+              description: Bearer
+              type: string
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "500":
+          description: Внутренняя ошибка
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "503":
+          description: Курсы недоступны
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "504":
+          description: Истекло время ожидания курсов
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+      security:
+      - BearerAuth: []
+      summary: Обменять валюту
+      tags:
+      - Кошельки
+  /api/v1/exchange/rates:
+    get:
+      description: Курс показывает количество единиц валюты за один доллар США.
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.RatesResponse'
+        "401":
+          description: Требуется действующий JWT
+          headers:
+            WWW-Authenticate:
+              description: Bearer
+              type: string
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "500":
+          description: Failed to retrieve exchange rates
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+      security:
+      - BearerAuth: []
+      summary: Получить курсы валют
+      tags:
+      - Кошельки
+    head:
+      responses:
+        "200":
+          description: Запрос выполнен
+        "401":
+          description: Требуется действующий JWT
+        "500":
+          description: Failed to retrieve exchange rates
+      security:
+      - BearerAuth: []
+      summary: Проверить доступность курсов без тела ответа
+      tags:
+      - Кошельки
+  /api/v1/login:
+    post:
+      parameters:
+      - description: Войти по имени и паролю
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.LoginRequest'
+      responses:
+        "200":
+          description: OK
+          headers:
+            Cache-Control:
+              description: no-store
+              type: string
+          schema:
+            $ref: '#/definitions/models.TokenPair'
+        "400":
+          description: Некорректный запрос
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "401":
+          description: Неверное имя пользователя или пароль
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "500":
+          description: Внутренняя ошибка
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+      summary: Войти по имени и паролю
+      tags:
+      - Пользователи
+  /api/v1/refresh:
+    post:
+      description: Сохраните оба новых токена. Прежний refresh_token больше не действует.
+      parameters:
+      - description: Обновить пару токенов
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.RefreshRequest'
+      responses:
+        "200":
+          description: OK
+          headers:
+            Cache-Control:
+              description: no-store
+              type: string
+          schema:
+            $ref: '#/definitions/models.TokenPair'
+        "400":
+          description: Некорректный запрос
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "401":
+          description: Недействительный refresh_token
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "500":
+          description: Внутренняя ошибка
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+      summary: Обновить пару токенов
+      tags:
+      - Пользователи
+  /api/v1/register:
+    post:
+      parameters:
+      - description: Зарегистрировать пользователя
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.RegisterRequest'
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "400":
+          description: Некорректные данные или имя пользователя либо почта уже заняты
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "500":
+          description: Внутренняя ошибка
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "503":
+          description: Курсы недоступны
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "504":
+          description: Истекло время ожидания курсов
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+      summary: Зарегистрировать пользователя
+      tags:
+      - Пользователи
+  /api/v1/wallet/deposit:
+    post:
+      description: Сумма округляется вниз до двух знаков. Отсутствующий кошелёк создаётся.
+      parameters:
+      - description: Пополнить кошелёк
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.WalletRequest'
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.WalletResponse'
+        "400":
+          description: Invalid amount or currency
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "401":
+          description: Требуется действующий JWT
+          headers:
+            WWW-Authenticate:
+              description: Bearer
+              type: string
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "404":
+          description: Пользователь не найден
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "500":
+          description: Внутренняя ошибка
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "503":
+          description: Курсы недоступны
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "504":
+          description: Истекло время ожидания курсов
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+      security:
+      - BearerAuth: []
+      summary: Пополнить кошелёк
+      tags:
+      - Кошельки
+  /api/v1/wallet/withdraw:
+    post:
+      description: Сумма округляется вверх до двух знаков.
+      parameters:
+      - description: Снять средства
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.WalletRequest'
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.WalletResponse'
+        "400":
+          description: Insufficient funds or invalid amount
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "401":
+          description: Требуется действующий JWT
+          headers:
+            WWW-Authenticate:
+              description: Bearer
+              type: string
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+        "500":
+          description: Внутренняя ошибка
+          schema:
+            $ref: '#/definitions/errorcustom.CustomError'
+      security:
+      - BearerAuth: []
+      summary: Снять средства
+      tags:
+      - Кошельки
+  /ready:
+    get:
+      responses:
+        "200":
+          description: Сервер отвечает
+      summary: Проверить доступность HTTP-сервера
+      tags:
+      - Состояние
+    head:
+      responses:
+        "200":
+          description: Запрос выполнен
+      summary: Проверить доступность сервера без тела ответа
+      tags:
+      - Состояние
+produces:
+- application/json
+securityDefinitions:
+  BearerAuth:
+    description: Формат — Bearer <JWT>.
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

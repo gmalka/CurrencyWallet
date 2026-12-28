@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package exchange;
+
+option go_package = "github.com/gmalka/currency-wallet/gw-currency-wallet/internal/exchangepb";
+
+service ExchangeService {
+    rpc GetExchangeRates(Empty) returns (ExchangeRatesResponse);
+}
+
+message ExchangeRatesResponse {
+    map<string, double> rates = 1;
+}
+
+message Empty {}
