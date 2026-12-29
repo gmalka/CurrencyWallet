@@ -2,7 +2,6 @@ package analyticsservice
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/gmalka/currency-wallet/gw-analytics/models"
@@ -24,15 +23,7 @@ func (s *AnalyticsService) GetAnalytics(ctx context.Context, req models.Analytic
 }
 
 func (s *AnalyticsService) SaveEvents(ctx context.Context, events []models.AnalyticsEvent) error {
-	valid := make([]models.AnalyticsEvent, 0, len(events))
-	for _, event := range events {
-		if strings.TrimSpace(event.TransactionID) == "" {
-			log.Warn().Str("type", event.Type).Str("currency", event.Currency).Msg("Skipping wallet event without transaction_id")
-			continue
-		}
-		valid = append(valid, event)
-	}
-	if len(valid) == 0 {
+	if len(events) == 0 {
 		return nil
 	}
 
@@ -40,17 +31,17 @@ func (s *AnalyticsService) SaveEvents(ctx context.Context, events []models.Analy
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		err := s.repo.SaveEvents(ctx, valid)
+		err := s.repo.SaveEvents(ctx, events)
 		if err == nil {
-			log.Info().Int("received", len(events)).Int("processed", len(valid)).Msg("Processed wallet events")
+			log.Info().Int("batch_size", len(events)).Msg("Processed wallet events")
 			return nil
 		}
 		if attempt > maxSaveRetries {
-			log.Error().Err(err).Int("attempt", attempt).Int("batch_size", len(valid)).Msg("Failed to save analytics events")
+			log.Error().Err(err).Int("attempt", attempt).Int("batch_size", len(events)).Msg("Failed to save analytics events")
 			return err
 		}
 
-		log.Warn().Err(err).Int("attempt", attempt).Int("batch_size", len(valid)).Msg("Retrying ClickHouse write in one second")
+		log.Warn().Err(err).Int("attempt", attempt).Int("batch_size", len(events)).Msg("Retrying ClickHouse write in one second")
 		select {
 		case <-ctx.Done():
 			return ctx.Err()

@@ -23,17 +23,10 @@ func TestAnalyticsService_SaveEvents(t *testing.T) {
 			name: "empty batch",
 		},
 		{
-			name: "skip repository when all transaction IDs are blank",
-			events: []models.AnalyticsEvent{
-				{},
-				{WalletEvent: models.WalletEvent{TransactionID: " "}},
-			},
-		},
-		{
-			name:   "include small and failed operations",
+			name:   "pass the entire batch to the repository",
 			events: []models.AnalyticsEvent{deposit, {}, failed},
 			setup: func(ctx context.Context, repo *MockEventRepository) {
-				repo.EXPECT().SaveEvents(ctx, []models.AnalyticsEvent{deposit, failed}).Return(nil)
+				repo.EXPECT().SaveEvents(ctx, []models.AnalyticsEvent{deposit, {}, failed}).Return(nil)
 			},
 		},
 	}

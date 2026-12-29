@@ -18,7 +18,7 @@ type WalletEvent struct {
 	Status        string    `json:"status" bson:"status"`
 	Amount        float64   `json:"amount" bson:"amount"`
 	Currency      string    `json:"currency" bson:"currency"`
-	ToAmount      float64   `json:"to_amount,omitzero" bson:"to_amount,omitempty"`
+	ToAmount      float64   `json:"to_amount,omitempty" bson:"to_amount,omitempty"`
 	ToCurrency    string    `json:"to_currency,omitempty" bson:"to_currency,omitempty"`
 	CreatedAt     time.Time `json:"created_at" bson:"created_at"`
 }
