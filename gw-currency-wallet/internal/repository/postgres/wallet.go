@@ -16,11 +16,10 @@ import (
 const (
 	createWalletQuery        = `INSERT INTO wallet (user_id, currency) VALUES ($1, $2)`
 	getBalanceQuery          = "SELECT user_id, currency, balance, created_at, updated_at FROM wallet WHERE user_id = $1"
-	depositQuery             = `INSERT INTO wallet (user_id, currency, balance) SELECT id, $2, $3 FROM users WHERE id = $1 ON CONFLICT (user_id, currency) DO UPDATE SET balance = wallet.balance + EXCLUDED.balance, updated_at = now()`
+	depositQuery             = `INSERT INTO wallet (user_id, currency, balance) VALUES ($1, $2, $3) ON CONFLICT (user_id, currency) DO UPDATE SET balance = wallet.balance + EXCLUDED.balance, updated_at = now()`
 	lockBalanceQuery         = "SELECT balance FROM wallet WHERE user_id = $1 AND currency = $2 FOR UPDATE"
 	withdrawQuery            = "UPDATE wallet SET balance = balance - $1, updated_at = now() WHERE user_id = $2 AND currency = $3"
 	lockExchangeWalletsQuery = "SELECT currency, balance FROM wallet WHERE user_id = $1 AND currency IN ($2, $3) ORDER BY currency FOR UPDATE"
-	exchangeDepositQuery     = `INSERT INTO wallet (user_id, currency, balance) VALUES ($1, $2, $3) ON CONFLICT (user_id, currency) DO UPDATE SET balance = wallet.balance + EXCLUDED.balance, updated_at = now()`
 )
 
 type WalletRepository struct {
@@ -51,17 +50,8 @@ func (w *WalletRepository) Deposit(ctx context.Context, userID uuid.UUID, curren
 	}
 	defer tx.Rollback()
 
-	result, err := tx.ExecContext(ctx, depositQuery, userID, currency, amount)
-	if err != nil {
+	if _, err := tx.ExecContext(ctx, depositQuery, userID, currency, amount); err != nil {
 		return nil, errorcustom.ErrDatabase.WithCode(http.StatusInternalServerError).WithCause(err)
-	}
-
-	rows, err := result.RowsAffected()
-	if err != nil {
-		return nil, errorcustom.ErrDatabase.WithCode(http.StatusInternalServerError).WithCause(err)
-	}
-	if rows == 0 {
-		return nil, errorcustom.ErrUserNotFound.WithCode(http.StatusNotFound)
 	}
 
 	var updated []models.Wallet
@@ -135,7 +125,7 @@ func (w *WalletRepository) Exchange(ctx context.Context, userID uuid.UUID, curre
 	if _, err := tx.ExecContext(ctx, withdrawQuery, amountFrom, userID, currencyFrom); err != nil {
 		return nil, errorcustom.ErrDatabase.WithCode(http.StatusInternalServerError).WithCause(err)
 	}
-	if _, err := tx.ExecContext(ctx, exchangeDepositQuery, userID, currencyTo, amountTo); err != nil {
+	if _, err := tx.ExecContext(ctx, depositQuery, userID, currencyTo, amountTo); err != nil {
 		return nil, errorcustom.ErrDatabase.WithCode(http.StatusInternalServerError).WithCause(err)
 	}
 

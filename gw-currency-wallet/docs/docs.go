@@ -415,12 +415,6 @@ const docTemplate = `{
                             }
                         }
                     },
-                    "404": {
-                        "description": "Пользователь не найден",
-                        "schema": {
-                            "$ref": "#/definitions/errorcustom.CustomError"
-                        }
-                    },
                     "500": {
                         "description": "Внутренняя ошибка",
                         "schema": {

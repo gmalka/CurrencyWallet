@@ -86,7 +86,6 @@ package docs
 // @Success 200 {object} models.WalletResponse
 // @Failure 400 {object} errorcustom.CustomError "Invalid amount or currency"
 // @Failure 401 {object} errorcustom.CustomError "Требуется действующий JWT"
-// @Failure 404 {object} errorcustom.CustomError "Пользователь не найден"
 // @Failure 500 {object} errorcustom.CustomError "Внутренняя ошибка"
 // @Failure 503 {object} errorcustom.CustomError "Курсы недоступны"
 // @Failure 504 {object} errorcustom.CustomError "Истекло время ожидания курсов"

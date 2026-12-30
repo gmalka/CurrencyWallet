@@ -23,20 +23,24 @@ func TestWalletService_Deposit(t *testing.T) {
 	id := uuid.New()
 	amount := decimal.RequireFromString("100.555")
 	rounded := decimal.RequireFromString("100.55")
+	updated := decimal.RequireFromString("150.55")
 	rates := map[string]float64{"USD": 1}
 
 	tests := []struct {
-		name    string
-		setup   func(context.Context, walletMocks)
-		wantErr bool
+		name        string
+		setup       func(context.Context, walletMocks)
+		wantBalance map[string]decimal.Decimal
+		wantErr     bool
 	}{
 		{
-			name: "deposit rounds down",
+			name: "deposit rounds down and returns updated balance",
 			setup: func(ctx context.Context, m walletMocks) {
 				m.provider.EXPECT().GetExchangeRates(ctx).Return(rates, nil)
-				m.repo.EXPECT().Deposit(ctx, id, "USD", gomock.Cond(rounded.Equal))
+				m.repo.EXPECT().Deposit(ctx, id, "USD", gomock.Cond(rounded.Equal)).
+					Return([]models.Wallet{{Currency: "USD", Balance: updated}}, nil)
 				m.publisher.EXPECT().PublishEvent(ctx, gomock.Any())
 			},
+			wantBalance: map[string]decimal.Decimal{"USD": updated},
 		},
 		{
 			name: "deposit fails before repository call",
@@ -69,9 +73,13 @@ func TestWalletService_Deposit(t *testing.T) {
 			tt.setup(ctx, m)
 			s := NewWalletService(m.repo, m.provider, m.publisher)
 
-			_, err := s.Deposit(ctx, id, "USD", amount)
+			gotBalance, err := s.Deposit(ctx, id, "USD", amount)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Deposit() error = %v, wantErr %v", err, tt.wantErr)
+				return
+			}
+			if !reflect.DeepEqual(gotBalance, tt.wantBalance) {
+				t.Errorf("Deposit() balance = %v, want %v", gotBalance, tt.wantBalance)
 			}
 		})
 	}
@@ -136,11 +144,12 @@ func TestWalletService_Exchange(t *testing.T) {
 	rates := map[string]float64{"USD": 1, "RUB": 90}
 	debited := decimal.NewFromInt(90)
 	converted := decimal.NewFromInt(1)
+	updatedUSD := decimal.NewFromInt(11)
 	wallets := []models.Wallet{
 		{Currency: "RUB", Balance: decimal.RequireFromString("0.89")},
-		{Currency: "USD", Balance: converted},
+		{Currency: "USD", Balance: updatedUSD},
 	}
-	balance := map[string]decimal.Decimal{"RUB": decimal.RequireFromString("0.89"), "USD": converted}
+	balance := map[string]decimal.Decimal{"RUB": decimal.RequireFromString("0.89"), "USD": updatedUSD}
 
 	tests := []struct {
 		name        string
